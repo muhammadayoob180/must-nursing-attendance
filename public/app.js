@@ -681,24 +681,18 @@ function parseRecoveryLines(raw) {
     .map((line) => {
       const parts = line.split(/[,\t|]+/).map((p) => p.trim()).filter(Boolean);
       if (parts.length === 1) {
-        return { roll_no: '—', name: parts[0], ward: '—', recovery_note: 'Recovery Duty' };
+        return { roll_no: '—', name: parts[0], recovery_note: 'Recovery Duty' };
       }
       const looksLikeRoll = /\d/.test(parts[0]) || parts[0].includes('-');
       if (parts.length === 2) {
         return looksLikeRoll
-          ? { roll_no: parts[0], name: parts[1], ward: '—', recovery_note: 'Recovery Duty' }
-          : { roll_no: '—', name: parts[0], ward: parts[1], recovery_note: 'Recovery Duty' };
-      }
-      if (parts.length === 3) {
-        return looksLikeRoll
-          ? { roll_no: parts[0], name: parts[1], ward: parts[2], recovery_note: 'Recovery Duty' }
-          : { roll_no: '—', name: parts[0], ward: parts[1], recovery_note: parts[2] };
+          ? { roll_no: parts[0], name: parts[1], recovery_note: 'Recovery Duty' }
+          : { roll_no: '—', name: parts[0], recovery_note: parts[1] };
       }
       return {
-        roll_no: parts[0],
-        name: parts[1],
-        ward: parts[2],
-        recovery_note: parts.slice(3).join(' ')
+        roll_no: looksLikeRoll ? parts[0] : '—',
+        name: looksLikeRoll ? parts[1] : parts[0],
+        recovery_note: parts.slice(looksLikeRoll ? 2 : 1).join(' ')
       };
     });
 }
@@ -745,7 +739,6 @@ function renderRecoveryPreview() {
         <td>${i + 1}</td>
         <td><strong>${st.roll_no}</strong></td>
         <td>${st.name}</td>
-        <td>${st.ward}</td>
         <td style="color:#b45309;font-weight:700;">${st.recovery_note}</td>
       </tr>`
     )
@@ -761,7 +754,7 @@ function renderRecoveryPreview() {
     <div class="rep-meta">${metaHtml}</div>
     <div class="rep-section-title" style="background:#b45309;">STUDENTS ASSIGNED FOR RECOVERY DUTY (${payload.students.length})</div>
     <table class="rep-table">
-      <thead><tr><th>Sr.</th><th>Roll No</th><th>Student Name</th><th>Ward</th><th>Recovery / Days</th></tr></thead>
+      <thead><tr><th>Sr.</th><th>Roll No</th><th>Student Name</th><th>Recovery / Days</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     ${payload.notes ? `<p class="muted"><strong>Instructions / Notes:</strong> ${payload.notes}</p>` : ''}
@@ -782,7 +775,7 @@ $('#rec-load-absents-btn').addEventListener('click', async () => {
       return showToast('No absent records found in this date range', 'error');
     }
     $('#rec-lines').value = rows
-      .map((r) => `${r.roll_no}, ${r.name}, ${r.ward || '—'}, ${r.absent_count} Day(s) Absent`)
+      .map((r) => `${r.roll_no}, ${r.name}, ${r.absent_count} Day(s) Absent`)
       .join('\n');
     renderRecoveryPreview();
     showToast(`Loaded ${rows.length} absent student(s)!`);
@@ -829,7 +822,7 @@ $('#rec-whatsapp-btn').addEventListener('click', () => {
   const payload = getRecoveryPayload();
   if (!payload.students.length) return showToast('Paste student names first', 'error');
   const list = payload.students
-    .map((st, i) => `${i + 1}. ${st.roll_no !== '—' ? st.roll_no + ' - ' : ''}${st.name}${st.ward !== '—' ? ' (' + st.ward + ')' : ''} — ${st.recovery_note}`)
+    .map((st, i) => `${i + 1}. ${st.roll_no !== '—' ? st.roll_no + ' - ' : ''}${st.name} — ${st.recovery_note}`)
     .join('\n');
   const text = [
     `*${state.settings.university_name || 'MUST'}*`,
@@ -861,10 +854,10 @@ $('#rec-csv-btn').addEventListener('click', () => {
   const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
   const lines = [
     [payload.title, payload.shiftLabel, payload.recoveryDates, payload.placement, payload.faculty].map(esc).join(','),
-    ['Sr.', 'Roll No', 'Student Name', 'Ward', 'Recovery / Days'].map(esc).join(',')
+    ['Sr.', 'Roll No', 'Student Name', 'Recovery / Days'].map(esc).join(',')
   ];
   payload.students.forEach((st, i) => {
-    lines.push([i + 1, st.roll_no, st.name, st.ward, st.recovery_note].map(esc).join(','));
+    lines.push([i + 1, st.roll_no, st.name, st.recovery_note].map(esc).join(','));
   });
   const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
