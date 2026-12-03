@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CR Attendance Portal</title>
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -58,6 +58,7 @@
     <nav class="tab-bar">
       <button class="tab-btn active" data-tab="attendance">Mark Attendance</button>
       <button class="tab-btn" data-tab="report">Teacher Report</button>
+      <button class="tab-btn" data-tab="recovery">Recovery Duty</button>
       <button class="tab-btn" data-tab="history">History</button>
       <button id="admin-tab-btn" class="tab-btn hidden" data-tab="admin">Admin</button>
     </nav>
@@ -140,6 +141,81 @@
 
         <div id="report-preview" class="card report-sheet">
           <p class="muted">Select a date and subject to preview the Teacher Report.</p>
+        </div>
+      </section>
+
+      <!-- TAB 2B: RECOVERY DUTY -->
+      <section id="tab-recovery" class="tab-panel hidden">
+        <div class="card controls-card">
+          <h2>Recovery Duty Report (Absent Students)</h2>
+          <div class="controls-grid">
+            <div class="field">
+              <label for="rec-title">Report Title</label>
+              <input id="rec-title" type="text" value="Clinical Recovery Duty Report" />
+            </div>
+            <div class="field">
+              <label for="rec-shift">Shift</label>
+              <select id="rec-shift">
+                <option value="Morning">Morning</option>
+                <option value="Evening">Evening</option>
+                <option value="Morning & Evening">Morning &amp; Evening</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rec-dates">Recovery Dates / Schedule</label>
+              <input id="rec-dates" type="text" placeholder="e.g. 05-12-2026 to 07-12-2026" />
+            </div>
+            <div class="field">
+              <label for="rec-placement">Placement</label>
+              <input id="rec-placement" type="text" value="Khwaja Fareed Hospital Multan" />
+            </div>
+            <div class="field">
+              <label for="rec-faculty">Faculty</label>
+              <input id="rec-faculty" type="text" value="Ms. Kiran Ejaz" />
+            </div>
+            <div class="field">
+              <label for="rec-prepared-by">Prepared By (Your Name)</label>
+              <input id="rec-prepared-by" type="text" placeholder="e.g. Ayoob (CR)" />
+            </div>
+          </div>
+
+          <div class="card" style="background:#f8fafc; padding:12px; margin-bottom:12px;">
+            <div class="field" style="margin-bottom:8px;">
+              <label>Auto-Load Absent Students from Saved Attendance (Optional)</label>
+            </div>
+            <div class="controls-grid" style="margin-bottom:0; align-items:end;">
+              <div class="field">
+                <label for="rec-from">From Date</label>
+                <input id="rec-from" type="date" />
+              </div>
+              <div class="field">
+                <label for="rec-to">To Date</label>
+                <input id="rec-to" type="date" />
+              </div>
+              <button id="rec-load-absents-btn" type="button" class="btn btn-secondary btn-sm">Load Absent Students</button>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:10px;">
+            <label for="rec-lines">Paste Student Names / List (1 per line — just Name, OR Roll No, Name, Ward, Recovery Days)</label>
+            <textarea id="rec-lines" rows="6" placeholder="2023-NURSING-F-002, Muhammad Ali Raza, CCU, 1 Day&#10;Muhammad Nasir&#10;Ayesha Qadir, Gynae, 2 Days"></textarea>
+          </div>
+
+          <div class="field" style="margin-bottom:12px;">
+            <label for="rec-notes">Instructions / Notes (Optional)</label>
+            <input id="rec-notes" type="text" placeholder="e.g. 100% attendance is compulsory for recovery duty." />
+          </div>
+
+          <div class="export-actions">
+            <button id="rec-preview-btn" type="button" class="btn btn-secondary">Preview Report</button>
+            <button id="rec-pdf-btn" type="button" class="btn btn-primary">Download Recovery PDF</button>
+            <button id="rec-whatsapp-btn" type="button" class="btn btn-outline-green">Copy WhatsApp Text</button>
+            <button id="rec-csv-btn" type="button" class="btn btn-ghost">Export CSV</button>
+          </div>
+        </div>
+
+        <div id="recovery-preview" class="card report-sheet">
+          <p class="muted">Paste student names above (or click "Load Absent Students") and click <strong>Preview Report</strong> or <strong>Download Recovery PDF</strong>.</p>
         </div>
       </section>
 
@@ -254,6 +330,6 @@
     </footer>
   </div>
 
-  <script src="/app.js?v=2"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

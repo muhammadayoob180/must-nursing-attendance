@@ -106,6 +106,12 @@ async function enterApp(user) {
 
   $('#att-date').value = todayStr();
   $('#rep-date').value = todayStr();
+  $('#rec-from').value = todayStr().slice(0, 8) + '01';
+  $('#rec-to').value = todayStr();
+  $('#rec-prepared-by').value = user.full_name || '';
+  if (!isAdmin) {
+    $('#rec-shift').value = user.shift === 'evening' ? 'Evening' : 'Morning';
+  }
 
   await loadSubjects();
   await loadAttendanceSheet();
@@ -665,6 +671,202 @@ $('#tab-admin').addEventListener('click', async (e) => {
     await loadAttendanceSheet();
     return showToast('Student removed');
   }
+});
+
+// --- RECOVERY DUTY ---
+function parseRecoveryLines(raw) {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\d+[\.\)\-]\s*/, '').trim())
+    .filter(Boolean)
+    .map((line) => {
+      const parts = line.split(/[,\t|]+/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length === 1) {
+        return { roll_no: '—', name: parts[0], ward: '—', recovery_note: 'Recovery Duty' };
+      }
+      const looksLikeRoll = /\d/.test(parts[0]) || parts[0].includes('-');
+      if (parts.length === 2) {
+        return looksLikeRoll
+          ? { roll_no: parts[0], name: parts[1], ward: '—', recovery_note: 'Recovery Duty' }
+          : { roll_no: '—', name: parts[0], ward: parts[1], recovery_note: 'Recovery Duty' };
+      }
+      if (parts.length === 3) {
+        return looksLikeRoll
+          ? { roll_no: parts[0], name: parts[1], ward: parts[2], recovery_note: 'Recovery Duty' }
+          : { roll_no: '—', name: parts[0], ward: parts[1], recovery_note: parts[2] };
+      }
+      return {
+        roll_no: parts[0],
+        name: parts[1],
+        ward: parts[2],
+        recovery_note: parts.slice(3).join(' ')
+      };
+    });
+}
+
+function getRecoveryPayload() {
+  const students = parseRecoveryLines($('#rec-lines').value || '');
+  return {
+    title: $('#rec-title').value.trim() || 'Clinical Recovery Duty Report',
+    shiftLabel: $('#rec-shift').value,
+    recoveryDates: $('#rec-dates').value.trim() || 'As Scheduled',
+    placement: $('#rec-placement').value.trim() || 'Khwaja Fareed Hospital Multan',
+    faculty: $('#rec-faculty').value.trim() || 'Ms. Kiran Ejaz',
+    preparedBy: $('#rec-prepared-by').value.trim() || state.user?.full_name || 'CR',
+    notes: $('#rec-notes').value.trim(),
+    students
+  };
+}
+
+function renderRecoveryPreview() {
+  const payload = getRecoveryPayload();
+  const s = state.settings;
+  if (!payload.students.length) {
+    $('#recovery-preview').innerHTML = '<p class="muted">Please paste at least one student name above.</p>';
+    return false;
+  }
+
+  const rows = payload.students
+    .map(
+      (st, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${st.roll_no}</strong></td>
+        <td>${st.name}</td>
+        <td>${st.ward}</td>
+        <td style="color:#b45309;font-weight:700;">${st.recovery_note}</td>
+      </tr>`
+    )
+    .join('');
+
+  $('#recovery-preview').innerHTML = `
+    <div class="rep-header-centered">
+      <div class="logo-box logo-sm">${s.logo_path ? `<img src="${s.logo_path}" alt="Logo" />` : '<span class="logo-placeholder">LOGO</span>'}</div>
+      <div class="rep-title">${(s.university_name || '').toUpperCase()}</div>
+      <div class="muted">${s.department_name || ''}</div>
+    </div>
+    <div class="rep-banner-pill">${payload.title.toUpperCase()}</div>
+    <div class="rep-meta">
+      <div><strong>Shift:</strong> ${payload.shiftLabel}</div>
+      <div><strong>Recovery Dates:</strong> ${payload.recoveryDates}</div>
+      <div><strong>Placement:</strong> ${payload.placement}</div>
+      <div><strong>Faculty:</strong> ${payload.faculty}</div>
+      <div><strong>Total Students:</strong> ${payload.students.length}</div>
+      <div><strong>Prepared By:</strong> ${payload.preparedBy}</div>
+    </div>
+    <div class="rep-section-title" style="background:#b45309;">STUDENTS ASSIGNED FOR RECOVERY DUTY (${payload.students.length})</div>
+    <table class="rep-table">
+      <thead><tr><th>Sr.</th><th>Roll No</th><th>Student Name</th><th>Ward</th><th>Recovery / Days</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${payload.notes ? `<p class="muted"><strong>Instructions / Notes:</strong> ${payload.notes}</p>` : ''}
+    <div class="rep-dev-credit">Developed &amp; Designed by AR BROTHERS</div>
+  `;
+  return true;
+}
+
+$('#rec-load-absents-btn').addEventListener('click', async () => {
+  const from = $('#rec-from').value || '2000-01-01';
+  const to = $('#rec-to').value || todayStr();
+  const shiftSel = $('#rec-shift').value.toLowerCase();
+  const shiftParam = shiftSel === 'morning' || shiftSel === 'evening' ? shiftSel : 'all';
+
+  try {
+    const rows = await api(`/api/reports/absentees?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&shift=${shiftParam}`);
+    if (!rows.length) {
+      return showToast('No absent records found in this date range', 'error');
+    }
+    $('#rec-lines').value = rows
+      .map((r) => `${r.roll_no}, ${r.name}, ${r.ward || '—'}, ${r.absent_count} Day(s) Absent`)
+      .join('\n');
+    renderRecoveryPreview();
+    showToast(`Loaded ${rows.length} absent student(s)!`);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
+$('#rec-preview-btn').addEventListener('click', () => {
+  if (!renderRecoveryPreview()) showToast('Paste student names first', 'error');
+});
+
+$('#rec-pdf-btn').addEventListener('click', async () => {
+  const payload = getRecoveryPayload();
+  if (!payload.students.length) return showToast('Paste student names first', 'error');
+  renderRecoveryPreview();
+
+  try {
+    const res = await fetch('/api/reports/recovery-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Could not generate PDF');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${payload.title.replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Recovery Duty PDF downloaded!');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
+$('#rec-whatsapp-btn').addEventListener('click', () => {
+  const payload = getRecoveryPayload();
+  if (!payload.students.length) return showToast('Paste student names first', 'error');
+  const list = payload.students
+    .map((st, i) => `${i + 1}. ${st.roll_no !== '—' ? st.roll_no + ' - ' : ''}${st.name}${st.ward !== '—' ? ' (' + st.ward + ')' : ''} — ${st.recovery_note}`)
+    .join('\n');
+  const text = [
+    `*${state.settings.university_name || 'MUST'}*`,
+    `*${payload.title}*`,
+    `🏥 Placement: ${payload.placement}`,
+    `🕒 Shift: ${payload.shiftLabel} | 📅 Dates: ${payload.recoveryDates}`,
+    `👩‍🏫 Faculty: ${payload.faculty}`,
+    `📝 Prepared By: ${payload.preparedBy}`,
+    '',
+    `*RECOVERY DUTY LIST (${payload.students.length}):*`,
+    list,
+    payload.notes ? `\nNote: ${payload.notes}` : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  navigator.clipboard.writeText(text).then(
+    () => showToast('WhatsApp Recovery Duty list copied!'),
+    () => showToast('Could not copy to clipboard', 'error')
+  );
+});
+
+$('#rec-csv-btn').addEventListener('click', () => {
+  const payload = getRecoveryPayload();
+  if (!payload.students.length) return showToast('Paste student names first', 'error');
+  const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+  const lines = [
+    [payload.title, payload.shiftLabel, payload.recoveryDates, payload.placement, payload.faculty].map(esc).join(','),
+    ['Sr.', 'Roll No', 'Student Name', 'Ward', 'Recovery / Days'].map(esc).join(',')
+  ];
+  payload.students.forEach((st, i) => {
+    lines.push([i + 1, st.roll_no, st.name, st.ward, st.recovery_note].map(esc).join(','));
+  });
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${payload.title.replace(/[^a-zA-Z0-9_-]+/g, '_')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 });
 
 initSession();

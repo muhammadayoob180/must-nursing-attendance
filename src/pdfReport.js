@@ -269,4 +269,215 @@ function generateAttendancePDF(res, reportData) {
   doc.end();
 }
 
-module.exports = { generateAttendancePDF };
+/**
+ * Streams a MUST-style Clinical Recovery Duty Report PDF.
+ */
+function generateRecoveryPDF(res, data) {
+  const {
+    settings,
+    title,
+    shiftLabel,
+    recoveryDates,
+    placement,
+    faculty,
+    preparedBy,
+    notes,
+    students,
+    logoDiskPath
+  } = data;
+
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 38,
+    info: {
+      Title: title || 'Clinical Recovery Duty Report',
+      Author: settings.university_name || 'Multan University of Science & Technology'
+    }
+  });
+
+  const safeTitle = (title || 'Recovery_Duty_Report').replace(/[^a-zA-Z0-9_-]+/g, '_');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${safeTitle}.pdf"`);
+  doc.pipe(res);
+
+  const pageWidth = doc.page.width;
+  const contentWidth = pageWidth - 76;
+  const primary = '#0f172a';
+  const accentBlue = '#1d4ed8';
+  const borderGray = '#cbd5e1';
+  const lightBlueBg = '#f0f7ff';
+  const lightBlueBorder = '#bfdbfe';
+
+  let curY = 28;
+  if (logoDiskPath && fs.existsSync(logoDiskPath)) {
+    try {
+      doc.image(logoDiskPath, (pageWidth - 58) / 2, curY, { fit: [58, 38], align: 'center' });
+      curY += 42;
+    } catch {
+      curY += 6;
+    }
+  }
+
+  doc.fillColor(primary).font('Helvetica-Bold').fontSize(15).text(
+    (settings.university_name || 'MULTAN UNIVERSITY OF SCIENCE & TECHNOLOGY').toUpperCase(),
+    38,
+    curY,
+    { width: contentWidth, align: 'center' }
+  );
+  curY = doc.y + 2;
+
+  doc.fillColor('#334155').font('Helvetica-Bold').fontSize(9.5).text(
+    settings.department_name || 'School of Nursing — BS Nursing 7th Semester (Section-B)',
+    38,
+    curY,
+    { width: contentWidth, align: 'center' }
+  );
+  curY = doc.y + 8;
+
+  const pillW = 360;
+  const pillX = (pageWidth - pillW) / 2;
+  doc.save();
+  doc.roundedRect(pillX, curY, pillW, 24, 6).lineWidth(1).fillAndStroke('#ffffff', '#cbd5e1');
+  doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(10).text(
+    (title || 'CLINICAL RECOVERY DUTY REPORT').toUpperCase(),
+    pillX,
+    curY + 7,
+    { width: pillW, align: 'center', ellipsis: true }
+  );
+  doc.restore();
+  curY += 34;
+
+  // Metadata bar
+  doc.save();
+  doc.roundedRect(38, curY, contentWidth, 54, 6).lineWidth(0.9).fillAndStroke(lightBlueBg, lightBlueBorder);
+  doc.restore();
+
+  const col1X = 50;
+  const col2X = 310;
+  doc.fontSize(9);
+
+  doc.fillColor('#475569').font('Helvetica').text('Shift: ', col1X, curY + 9, { continued: true });
+  doc.fillColor(accentBlue).font('Helvetica-Bold').text(shiftLabel || 'Morning & Evening');
+
+  doc.fillColor('#475569').font('Helvetica').text('Recovery Dates: ', col2X, curY + 9, { continued: true });
+  doc.fillColor('#b45309').font('Helvetica-Bold').text(recoveryDates || 'As Scheduled', { width: 155, ellipsis: true });
+
+  doc.fillColor('#475569').font('Helvetica').text('Placement: ', col1X, curY + 23, { continued: true });
+  doc.fillColor('#0f766e').font('Helvetica-Bold').text(placement || 'Khwaja Fareed Hospital Multan', { width: 190, ellipsis: true });
+
+  doc.fillColor('#475569').font('Helvetica').text('Faculty: ', col2X, curY + 23, { continued: true });
+  doc.fillColor(primary).font('Helvetica-Bold').text(faculty || 'Ms. Kiran Ejaz', { width: 170, ellipsis: true });
+
+  doc.fillColor('#475569').font('Helvetica').text('Total Students: ', col1X, curY + 37, { continued: true });
+  doc.fillColor('#b91c1c').font('Helvetica-Bold').text(String(students.length));
+
+  doc.fillColor('#475569').font('Helvetica').text('Prepared By: ', col2X, curY + 37, { continued: true });
+  doc.fillColor(primary).font('Helvetica-Bold').text(preparedBy || 'CR', { width: 165, ellipsis: true });
+
+  curY += 66;
+
+  // Table header banner
+  doc.save();
+  doc.rect(38, curY, contentWidth, 20).fill('#b45309');
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9.5).text(
+    `STUDENTS ASSIGNED FOR RECOVERY DUTY (${students.length})`,
+    46,
+    curY + 5
+  );
+  doc.restore();
+  curY += 21;
+
+  const rowH = 19;
+  const colSr = 38;
+  const colRoll = 68;
+  const colName = 195;
+  const colWard = 370;
+  const colNote = 445;
+
+  function drawTableHeader() {
+    doc.save();
+    doc.rect(38, curY, contentWidth, rowH).fill('#e2e8f0');
+    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.2);
+    doc.text('Sr.', colSr + 6, curY + 5, { width: 24 });
+    doc.text('Roll No', colRoll + 6, curY + 5, { width: 120 });
+    doc.text('Student Name', colName + 6, curY + 5, { width: 168 });
+    doc.text('Ward', colWard + 6, curY + 5, { width: 70 });
+    doc.text('Recovery / Days', colNote + 6, curY + 5, { width: 105 });
+    doc.restore();
+    curY += rowH;
+  }
+
+  if (students.length === 0) {
+    doc.save();
+    doc.rect(38, curY, contentWidth, 24).lineWidth(0.5).strokeColor(borderGray).stroke();
+    doc.fillColor('#475569').font('Helvetica-Oblique').fontSize(9).text('No students listed.', 46, curY + 7);
+    doc.restore();
+    curY += 32;
+  } else {
+    drawTableHeader();
+    students.forEach((st, i) => {
+      if (curY > doc.page.height - 65) {
+        doc.addPage();
+        curY = 38;
+        drawTableHeader();
+      }
+      const bg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+      doc.save();
+      doc.rect(38, curY, contentWidth, rowH).fill(bg);
+      doc.rect(38, curY, contentWidth, rowH).lineWidth(0.4).strokeColor(borderGray).stroke();
+      doc.fillColor('#0f172a').font('Helvetica').fontSize(8.5);
+      doc.text(String(i + 1), colSr + 6, curY + 5, { width: 24 });
+      doc.font('Helvetica-Bold').text(st.roll_no || '—', colRoll + 6, curY + 5, { width: 120, ellipsis: true });
+      doc.font('Helvetica').text(st.name || '—', colName + 6, curY + 5, { width: 168, ellipsis: true });
+      doc.fillColor('#334155').text(st.ward || '—', colWard + 6, curY + 5, { width: 70, ellipsis: true });
+      doc.fillColor('#b45309').font('Helvetica-Bold').text(st.recovery_note || 'Recovery Duty', colNote + 6, curY + 5, {
+        width: 105,
+        ellipsis: true
+      });
+      doc.restore();
+      curY += rowH;
+    });
+    curY += 12;
+  }
+
+  if (notes) {
+    if (curY > doc.page.height - 75) {
+      doc.addPage();
+      curY = 38;
+    }
+    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.8).text('Instructions / Notes: ', 38, curY, { continued: true });
+    doc.font('Helvetica').text(notes);
+    curY = doc.y + 12;
+  }
+
+  if (curY > doc.page.height - 60) {
+    doc.addPage();
+    curY = 38;
+  }
+
+  const footY = Math.max(curY + 8, doc.page.height - 62);
+  doc.save();
+  doc.moveTo(38, footY).lineTo(38 + contentWidth, footY).lineWidth(0.5).strokeColor(borderGray).stroke();
+  doc.fillColor('#64748b').font('Helvetica').fontSize(7.8).text(
+    `Generated on ${new Date().toLocaleString()} • ${settings.department_name || 'School of Nursing'}`,
+    38,
+    footY + 8
+  );
+  doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5).text(
+    'CR Signature: ______________________',
+    38,
+    footY + 8,
+    { width: contentWidth, align: 'right' }
+  );
+  doc.fillColor('#64748b').font('Helvetica').fontSize(7.5).text(
+    'Developed & Designed by AR BROTHERS',
+    38,
+    footY + 22,
+    { width: contentWidth, align: 'center' }
+  );
+  doc.restore();
+
+  doc.end();
+}
+
+module.exports = { generateAttendancePDF, generateRecoveryPDF };

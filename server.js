@@ -13,7 +13,7 @@ const {
   requireAdmin,
   resolveAllowedShift
 } = require('./src/auth');
-const { generateAttendancePDF } = require('./src/pdfReport');
+const { generateAttendancePDF, generateRecoveryPDF } = require('./src/pdfReport');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -543,6 +543,70 @@ app.get('/api/reports/csv', requireAuth, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="Attendance_${date}_${shift}_${safeSubject}.csv"`);
   res.send(lines.join('\r\n'));
+});
+
+// --- RECOVERY DUTY REPORT ---
+app.get('/api/reports/absentees', requireAuth, (req, res) => {
+  const from = req.query.from || '2000-01-01';
+  const to = req.query.to || '2099-12-31';
+  const requestedShift = req.query.shift;
+
+  let shiftFilter = null;
+  if (req.user.role === 'cr') {
+    shiftFilter = req.user.shift;
+  } else if (requestedShift === 'morning' || requestedShift === 'evening') {
+    shiftFilter = requestedShift;
+  }
+
+  const whereShift = shiftFilter ? 'AND r.shift = ?' : '';
+  const params = shiftFilter ? [from, to, shiftFilter] : [from, to];
+
+  const rows = db
+    .prepare(
+      `SELECT
+         st.roll_no,
+         st.name,
+         st.ward,
+         r.shift,
+         COUNT(*) AS absent_count,
+         GROUP_CONCAT(r.date, ', ') AS absent_dates
+       FROM attendance_records r
+       JOIN students st ON st.id = r.student_id
+       WHERE r.status = 'absent' AND r.date >= ? AND r.date <= ? ${whereShift}
+       GROUP BY st.id
+       ORDER BY absent_count DESC, st.roll_no ASC`
+    )
+    .all(...params);
+
+  res.json(rows);
+});
+
+app.post('/api/reports/recovery-pdf', requireAuth, (req, res) => {
+  const settings = getSettingsMap();
+  const { title, shiftLabel, recoveryDates, placement, faculty, preparedBy, notes, students } = req.body || {};
+  if (!Array.isArray(students) || students.length === 0) {
+    return res.status(400).json({ error: 'Please add at least one student for the Recovery Duty report.' });
+  }
+
+  let logoDiskPath = '';
+  if (settings.logo_path) {
+    const cleanRel = settings.logo_path.replace(/^\/+/, '');
+    const candidate = path.join(__dirname, 'public', cleanRel);
+    if (fs.existsSync(candidate)) logoDiskPath = candidate;
+  }
+
+  generateRecoveryPDF(res, {
+    settings,
+    title: (title || 'Clinical Recovery Duty Report').trim(),
+    shiftLabel: (shiftLabel || 'Morning & Evening').trim(),
+    recoveryDates: (recoveryDates || 'As Scheduled').trim(),
+    placement: (placement || 'Khwaja Fareed Hospital Multan').trim(),
+    faculty: (faculty || 'Ms. Kiran Ejaz').trim(),
+    preparedBy: (preparedBy || req.user.full_name || 'CR').trim(),
+    notes: (notes || '').trim(),
+    students,
+    logoDiskPath
+  });
 });
 
 // Fallback to index.html for SPA
