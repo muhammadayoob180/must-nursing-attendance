@@ -328,8 +328,13 @@ function generateRecoveryPDF(res, data) {
   );
   curY = doc.y + 2;
 
+  const rawDept = settings.department_name || 'School of Nursing — BS Nursing 7th Semester (Section-B)';
+  const deptText = section
+    ? rawDept.replace(/\(Section-[^)]+\)/i, `(${section})`)
+    : rawDept.replace(/\s*\(Section-[^)]+\)/i, '');
+
   doc.fillColor('#334155').font('Helvetica-Bold').fontSize(9.5).text(
-    settings.department_name || 'School of Nursing — BS Nursing 7th Semester (Section-B)',
+    deptText,
     38,
     curY,
     { width: contentWidth, align: 'center' }
@@ -352,7 +357,6 @@ function generateRecoveryPDF(res, data) {
   // Dynamic metadata bar (only includes filled optional fields + Total Students)
   const metaItems = [];
   if (section) metaItems.push({ label: 'Section: ', value: section, color: accentBlue });
-  if (shiftLabel) metaItems.push({ label: 'Shift: ', value: shiftLabel, color: accentBlue });
   if (recoveryDates) metaItems.push({ label: 'Recovery Dates: ', value: recoveryDates, color: '#b45309' });
   if (placement) metaItems.push({ label: 'Placement: ', value: placement, color: '#0f766e' });
   if (faculty) metaItems.push({ label: 'Faculty: ', value: faculty, color: primary });

@@ -108,9 +108,6 @@ async function enterApp(user) {
   $('#rep-date').value = todayStr();
   $('#rec-from').value = todayStr().slice(0, 8) + '01';
   $('#rec-to').value = todayStr();
-  if (!isAdmin) {
-    $('#rec-shift').value = user.shift === 'evening' ? 'Evening' : 'Morning';
-  }
 
   await loadSubjects();
   await loadAttendanceSheet();
@@ -711,7 +708,6 @@ function getRecoveryPayload() {
   return {
     title: $('#rec-title').value.trim() || 'Clinical Recovery Duty Report',
     section: $('#rec-section').value,
-    shiftLabel: $('#rec-shift').value,
     recoveryDates: $('#rec-dates').value.trim(),
     placement: $('#rec-placement').value.trim(),
     faculty: $('#rec-faculty').value.trim(),
@@ -730,9 +726,13 @@ function renderRecoveryPreview() {
     return false;
   }
 
+  const rawDept = s.department_name || '';
+  const deptText = payload.section
+    ? rawDept.replace(/\(Section-[^)]+\)/i, `(${payload.section})`)
+    : rawDept.replace(/\s*\(Section-[^)]+\)/i, '');
+
   const metaHtml = [
     payload.section ? `<div><strong>Section:</strong> ${payload.section}</div>` : '',
-    payload.shiftLabel ? `<div><strong>Shift:</strong> ${payload.shiftLabel}</div>` : '',
     payload.recoveryDates ? `<div><strong>Recovery Dates:</strong> ${payload.recoveryDates}</div>` : '',
     payload.placement ? `<div><strong>Placement:</strong> ${payload.placement}</div>` : '',
     payload.faculty ? `<div><strong>Faculty:</strong> ${payload.faculty}</div>` : '',
@@ -758,7 +758,7 @@ function renderRecoveryPreview() {
     <div class="rep-header-centered">
       <div class="logo-box logo-sm">${s.logo_path ? `<img src="${s.logo_path}" alt="Logo" />` : '<span class="logo-placeholder">LOGO</span>'}</div>
       <div class="rep-title">${(s.university_name || '').toUpperCase()}</div>
-      <div class="muted">${s.department_name || ''}</div>
+      <div class="muted">${deptText}</div>
     </div>
     <div class="rep-banner-pill">${payload.title.toUpperCase()}</div>
     <div class="rep-meta">${metaHtml}</div>
@@ -786,8 +786,7 @@ $('#rec-format').addEventListener('change', () => {
 $('#rec-load-absents-btn').addEventListener('click', async () => {
   const from = $('#rec-from').value || '2000-01-01';
   const to = $('#rec-to').value || todayStr();
-  const shiftSel = $('#rec-shift').value.toLowerCase();
-  const shiftParam = shiftSel === 'morning' || shiftSel === 'evening' ? shiftSel : 'all';
+  const shiftParam = state.user?.role === 'cr' ? state.user.shift : 'all';
 
   try {
     const rows = await api(`/api/reports/absentees?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&shift=${shiftParam}`);
@@ -849,9 +848,7 @@ $('#rec-whatsapp-btn').addEventListener('click', () => {
     `*${payload.title}*`,
     payload.section ? `📌 Section: ${payload.section}` : '',
     payload.placement ? `🏥 Placement: ${payload.placement}` : '',
-    payload.shiftLabel || payload.recoveryDates
-      ? `${payload.shiftLabel ? '🕒 Shift: ' + payload.shiftLabel : ''}${payload.shiftLabel && payload.recoveryDates ? ' | ' : ''}${payload.recoveryDates ? '📅 Dates: ' + payload.recoveryDates : ''}`
-      : '',
+    payload.recoveryDates ? `📅 Dates: ${payload.recoveryDates}` : '',
     payload.faculty ? `👩‍🏫 Faculty: ${payload.faculty}` : '',
     payload.preparedBy ? `📝 Marked By: ${payload.preparedBy}` : '',
     '',
@@ -873,7 +870,7 @@ $('#rec-csv-btn').addEventListener('click', () => {
   if (!payload.students.length) return showToast('Paste student names first', 'error');
   const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
   const lines = [
-    [payload.title, payload.section, payload.shiftLabel, payload.recoveryDates, payload.placement, payload.faculty].filter(Boolean).map(esc).join(','),
+    [payload.title, payload.section, payload.recoveryDates, payload.placement, payload.faculty].filter(Boolean).map(esc).join(','),
     (payload.hideRollNo ? ['Sr.', 'Student Name', 'Recovery / Days'] : ['Sr.', 'Roll No', 'Student Name', 'Recovery / Days']).map(esc).join(',')
   ];
   payload.students.forEach((st, i) => {
