@@ -583,7 +583,7 @@ app.get('/api/reports/absentees', requireAuth, (req, res) => {
 
 app.post('/api/reports/recovery-pdf', requireAuth, (req, res) => {
   const settings = getSettingsMap();
-  const { title, shiftLabel, recoveryDates, placement, faculty, preparedBy, notes, students } = req.body || {};
+  const { title, section, shiftLabel, recoveryDates, placement, faculty, preparedBy, notes, students } = req.body || {};
   if (!Array.isArray(students) || students.length === 0) {
     return res.status(400).json({ error: 'Please add at least one student for the Recovery Duty report.' });
   }
@@ -598,11 +598,12 @@ app.post('/api/reports/recovery-pdf', requireAuth, (req, res) => {
   generateRecoveryPDF(res, {
     settings,
     title: (title || 'Clinical Recovery Duty Report').trim(),
-    shiftLabel: (shiftLabel || 'Morning & Evening').trim(),
-    recoveryDates: (recoveryDates || 'As Scheduled').trim(),
-    placement: (placement || 'Khwaja Fareed Hospital Multan').trim(),
-    faculty: (faculty || 'Ms. Kiran Ejaz').trim(),
-    preparedBy: (preparedBy || req.user.full_name || 'CR').trim(),
+    section: (section || '').trim(),
+    shiftLabel: (shiftLabel || '').trim(),
+    recoveryDates: (recoveryDates || '').trim(),
+    placement: (placement || '').trim(),
+    faculty: (faculty || '').trim(),
+    preparedBy: (preparedBy || '').trim(),
     notes: (notes || '').trim(),
     students,
     logoDiskPath

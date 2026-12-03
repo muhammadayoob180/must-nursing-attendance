@@ -108,7 +108,6 @@ async function enterApp(user) {
   $('#rep-date').value = todayStr();
   $('#rec-from').value = todayStr().slice(0, 8) + '01';
   $('#rec-to').value = todayStr();
-  $('#rec-prepared-by').value = user.full_name || '';
   if (!isAdmin) {
     $('#rec-shift').value = user.shift === 'evening' ? 'Evening' : 'Morning';
   }
@@ -708,11 +707,12 @@ function getRecoveryPayload() {
   const students = parseRecoveryLines($('#rec-lines').value || '');
   return {
     title: $('#rec-title').value.trim() || 'Clinical Recovery Duty Report',
+    section: $('#rec-section').value,
     shiftLabel: $('#rec-shift').value,
-    recoveryDates: $('#rec-dates').value.trim() || 'As Scheduled',
-    placement: $('#rec-placement').value.trim() || 'Khwaja Fareed Hospital Multan',
-    faculty: $('#rec-faculty').value.trim() || 'Ms. Kiran Ejaz',
-    preparedBy: $('#rec-prepared-by').value.trim() || state.user?.full_name || 'CR',
+    recoveryDates: $('#rec-dates').value.trim(),
+    placement: $('#rec-placement').value.trim(),
+    faculty: $('#rec-faculty').value.trim(),
+    preparedBy: $('#rec-prepared-by').value.trim(),
     notes: $('#rec-notes').value.trim(),
     students
   };
@@ -725,6 +725,18 @@ function renderRecoveryPreview() {
     $('#recovery-preview').innerHTML = '<p class="muted">Please paste at least one student name above.</p>';
     return false;
   }
+
+  const metaHtml = [
+    payload.section ? `<div><strong>Section:</strong> ${payload.section}</div>` : '',
+    payload.shiftLabel ? `<div><strong>Shift:</strong> ${payload.shiftLabel}</div>` : '',
+    payload.recoveryDates ? `<div><strong>Recovery Dates:</strong> ${payload.recoveryDates}</div>` : '',
+    payload.placement ? `<div><strong>Placement:</strong> ${payload.placement}</div>` : '',
+    payload.faculty ? `<div><strong>Faculty:</strong> ${payload.faculty}</div>` : '',
+    payload.preparedBy ? `<div><strong>Marked By:</strong> ${payload.preparedBy}</div>` : '',
+    `<div><strong>Total Students:</strong> ${payload.students.length}</div>`
+  ]
+    .filter(Boolean)
+    .join('');
 
   const rows = payload.students
     .map(
@@ -746,14 +758,7 @@ function renderRecoveryPreview() {
       <div class="muted">${s.department_name || ''}</div>
     </div>
     <div class="rep-banner-pill">${payload.title.toUpperCase()}</div>
-    <div class="rep-meta">
-      <div><strong>Shift:</strong> ${payload.shiftLabel}</div>
-      <div><strong>Recovery Dates:</strong> ${payload.recoveryDates}</div>
-      <div><strong>Placement:</strong> ${payload.placement}</div>
-      <div><strong>Faculty:</strong> ${payload.faculty}</div>
-      <div><strong>Total Students:</strong> ${payload.students.length}</div>
-      <div><strong>Prepared By:</strong> ${payload.preparedBy}</div>
-    </div>
+    <div class="rep-meta">${metaHtml}</div>
     <div class="rep-section-title" style="background:#b45309;">STUDENTS ASSIGNED FOR RECOVERY DUTY (${payload.students.length})</div>
     <table class="rep-table">
       <thead><tr><th>Sr.</th><th>Roll No</th><th>Student Name</th><th>Ward</th><th>Recovery / Days</th></tr></thead>
@@ -829,16 +834,19 @@ $('#rec-whatsapp-btn').addEventListener('click', () => {
   const text = [
     `*${state.settings.university_name || 'MUST'}*`,
     `*${payload.title}*`,
-    `🏥 Placement: ${payload.placement}`,
-    `🕒 Shift: ${payload.shiftLabel} | 📅 Dates: ${payload.recoveryDates}`,
-    `👩‍🏫 Faculty: ${payload.faculty}`,
-    `📝 Prepared By: ${payload.preparedBy}`,
+    payload.section ? `📌 Section: ${payload.section}` : '',
+    payload.placement ? `🏥 Placement: ${payload.placement}` : '',
+    payload.shiftLabel || payload.recoveryDates
+      ? `${payload.shiftLabel ? '🕒 Shift: ' + payload.shiftLabel : ''}${payload.shiftLabel && payload.recoveryDates ? ' | ' : ''}${payload.recoveryDates ? '📅 Dates: ' + payload.recoveryDates : ''}`
+      : '',
+    payload.faculty ? `👩‍🏫 Faculty: ${payload.faculty}` : '',
+    payload.preparedBy ? `📝 Marked By: ${payload.preparedBy}` : '',
     '',
     `*RECOVERY DUTY LIST (${payload.students.length}):*`,
     list,
     payload.notes ? `\nNote: ${payload.notes}` : ''
   ]
-    .filter(Boolean)
+    .filter((line) => line !== '')
     .join('\n');
 
   navigator.clipboard.writeText(text).then(

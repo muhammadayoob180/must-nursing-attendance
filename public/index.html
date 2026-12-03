@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CR Attendance Portal</title>
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -154,28 +154,38 @@
               <input id="rec-title" type="text" value="Clinical Recovery Duty Report" />
             </div>
             <div class="field">
-              <label for="rec-shift">Shift</label>
+              <label for="rec-section">Section (Optional)</label>
+              <select id="rec-section">
+                <option value="Section-B">Section-B</option>
+                <option value="Section-A">Section-A</option>
+                <option value="Section-A & B">Section-A &amp; B</option>
+                <option value="">None (Skip)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rec-shift">Shift (Optional)</label>
               <select id="rec-shift">
+                <option value="">None (Skip)</option>
                 <option value="Morning">Morning</option>
                 <option value="Evening">Evening</option>
                 <option value="Morning & Evening">Morning &amp; Evening</option>
               </select>
             </div>
             <div class="field">
-              <label for="rec-dates">Recovery Dates / Schedule</label>
-              <input id="rec-dates" type="text" placeholder="e.g. 05-12-2026 to 07-12-2026" />
+              <label for="rec-dates">Recovery Dates (Optional)</label>
+              <input id="rec-dates" type="text" placeholder="Optional — e.g. 05-12-2026" />
             </div>
             <div class="field">
-              <label for="rec-placement">Placement</label>
-              <input id="rec-placement" type="text" value="Khwaja Fareed Hospital Multan" />
+              <label for="rec-placement">Placement (Optional)</label>
+              <input id="rec-placement" type="text" value="Khwaja Fareed Hospital Multan" placeholder="Optional" />
             </div>
             <div class="field">
-              <label for="rec-faculty">Faculty</label>
-              <input id="rec-faculty" type="text" value="Ms. Kiran Ejaz" />
+              <label for="rec-faculty">Faculty (Optional)</label>
+              <input id="rec-faculty" type="text" value="Ms. Kiran Ejaz" placeholder="Optional" />
             </div>
             <div class="field">
-              <label for="rec-prepared-by">Prepared By (Your Name)</label>
-              <input id="rec-prepared-by" type="text" placeholder="e.g. Ayoob (CR)" />
+              <label for="rec-prepared-by">Marked / Prepared By (Optional)</label>
+              <input id="rec-prepared-by" type="text" placeholder="Optional — e.g. Ayoob (CR)" />
             </div>
           </div>
 
@@ -330,6 +340,6 @@
     </footer>
   </div>
 
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

@@ -276,6 +276,7 @@ function generateRecoveryPDF(res, data) {
   const {
     settings,
     title,
+    section,
     shiftLabel,
     recoveryDates,
     placement,
@@ -347,34 +348,36 @@ function generateRecoveryPDF(res, data) {
   doc.restore();
   curY += 34;
 
-  // Metadata bar
+  // Dynamic metadata bar (only includes filled optional fields + Total Students)
+  const metaItems = [];
+  if (section) metaItems.push({ label: 'Section: ', value: section, color: accentBlue });
+  if (shiftLabel) metaItems.push({ label: 'Shift: ', value: shiftLabel, color: accentBlue });
+  if (recoveryDates) metaItems.push({ label: 'Recovery Dates: ', value: recoveryDates, color: '#b45309' });
+  if (placement) metaItems.push({ label: 'Placement: ', value: placement, color: '#0f766e' });
+  if (faculty) metaItems.push({ label: 'Faculty: ', value: faculty, color: primary });
+  if (preparedBy) metaItems.push({ label: 'Marked By: ', value: preparedBy, color: primary });
+  metaItems.push({ label: 'Total Students: ', value: String(students.length), color: '#b91c1c' });
+
+  const metaRows = Math.ceil(metaItems.length / 2);
+  const metaHeight = 14 + metaRows * 14;
+
   doc.save();
-  doc.roundedRect(38, curY, contentWidth, 54, 6).lineWidth(0.9).fillAndStroke(lightBlueBg, lightBlueBorder);
+  doc.roundedRect(38, curY, contentWidth, metaHeight, 6).lineWidth(0.9).fillAndStroke(lightBlueBg, lightBlueBorder);
   doc.restore();
 
   const col1X = 50;
   const col2X = 310;
   doc.fontSize(9);
 
-  doc.fillColor('#475569').font('Helvetica').text('Shift: ', col1X, curY + 9, { continued: true });
-  doc.fillColor(accentBlue).font('Helvetica-Bold').text(shiftLabel || 'Morning & Evening');
+  metaItems.forEach((item, idx) => {
+    const row = Math.floor(idx / 2);
+    const x = idx % 2 === 0 ? col1X : col2X;
+    const y = curY + 9 + row * 14;
+    doc.fillColor('#475569').font('Helvetica').text(item.label, x, y, { continued: true });
+    doc.fillColor(item.color).font('Helvetica-Bold').text(item.value, { width: 175, ellipsis: true });
+  });
 
-  doc.fillColor('#475569').font('Helvetica').text('Recovery Dates: ', col2X, curY + 9, { continued: true });
-  doc.fillColor('#b45309').font('Helvetica-Bold').text(recoveryDates || 'As Scheduled', { width: 155, ellipsis: true });
-
-  doc.fillColor('#475569').font('Helvetica').text('Placement: ', col1X, curY + 23, { continued: true });
-  doc.fillColor('#0f766e').font('Helvetica-Bold').text(placement || 'Khwaja Fareed Hospital Multan', { width: 190, ellipsis: true });
-
-  doc.fillColor('#475569').font('Helvetica').text('Faculty: ', col2X, curY + 23, { continued: true });
-  doc.fillColor(primary).font('Helvetica-Bold').text(faculty || 'Ms. Kiran Ejaz', { width: 170, ellipsis: true });
-
-  doc.fillColor('#475569').font('Helvetica').text('Total Students: ', col1X, curY + 37, { continued: true });
-  doc.fillColor('#b91c1c').font('Helvetica-Bold').text(String(students.length));
-
-  doc.fillColor('#475569').font('Helvetica').text('Prepared By: ', col2X, curY + 37, { continued: true });
-  doc.fillColor(primary).font('Helvetica-Bold').text(preparedBy || 'CR', { width: 165, ellipsis: true });
-
-  curY += 66;
+  curY += metaHeight + 12;
 
   // Table header banner
   doc.save();
