@@ -283,6 +283,7 @@ function generateRecoveryPDF(res, data) {
     faculty,
     preparedBy,
     notes,
+    hideRollNo,
     students,
     logoDiskPath
   } = data;
@@ -393,7 +394,7 @@ function generateRecoveryPDF(res, data) {
   const rowH = 19;
   const colSr = 38;
   const colRoll = 68;
-  const colName = 205;
+  const colName = hideRollNo ? 72 : 205;
   const colNote = 415;
 
   function drawTableHeader() {
@@ -401,8 +402,10 @@ function generateRecoveryPDF(res, data) {
     doc.rect(38, curY, contentWidth, rowH).fill('#e2e8f0');
     doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.2);
     doc.text('Sr.', colSr + 6, curY + 5, { width: 24 });
-    doc.text('Roll No', colRoll + 6, curY + 5, { width: 130 });
-    doc.text('Student Name', colName + 6, curY + 5, { width: 200 });
+    if (!hideRollNo) {
+      doc.text('Roll No', colRoll + 6, curY + 5, { width: 130 });
+    }
+    doc.text('Student Name', colName + 6, curY + 5, { width: hideRollNo ? 330 : 200 });
     doc.text('Recovery / Days', colNote + 6, curY + 5, { width: 135 });
     doc.restore();
     curY += rowH;
@@ -428,8 +431,10 @@ function generateRecoveryPDF(res, data) {
       doc.rect(38, curY, contentWidth, rowH).lineWidth(0.4).strokeColor(borderGray).stroke();
       doc.fillColor('#0f172a').font('Helvetica').fontSize(8.5);
       doc.text(String(i + 1), colSr + 6, curY + 5, { width: 24 });
-      doc.font('Helvetica-Bold').text(st.roll_no || '—', colRoll + 6, curY + 5, { width: 130, ellipsis: true });
-      doc.font('Helvetica').text(st.name || '—', colName + 6, curY + 5, { width: 200, ellipsis: true });
+      if (!hideRollNo) {
+        doc.font('Helvetica-Bold').text(st.roll_no || '—', colRoll + 6, curY + 5, { width: 130, ellipsis: true });
+      }
+      doc.font('Helvetica').text(st.name || '—', colName + 6, curY + 5, { width: hideRollNo ? 330 : 200, ellipsis: true });
       doc.fillColor('#b45309').font('Helvetica-Bold').text(st.recovery_note || 'Recovery Duty', colNote + 6, curY + 5, {
         width: 135,
         ellipsis: true

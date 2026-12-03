@@ -673,12 +673,20 @@ $('#tab-admin').addEventListener('click', async (e) => {
 });
 
 // --- RECOVERY DUTY ---
-function parseRecoveryLines(raw) {
+function parseRecoveryLines(raw, format = 'roll_name') {
   return raw
     .split(/\r?\n/)
     .map((line) => line.replace(/^\s*\d+[\.\)\-]\s*/, '').trim())
     .filter(Boolean)
     .map((line) => {
+      if (format === 'name_days') {
+        const parts = line.split(/[,\t|]+|\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+        return {
+          roll_no: '—',
+          name: parts[0] || line,
+          recovery_note: parts.slice(1).join(' ') || 'Recovery Duty'
+        };
+      }
       const parts = line.split(/[,\t|]+/).map((p) => p.trim()).filter(Boolean);
       if (parts.length === 1) {
         return { roll_no: '—', name: parts[0], recovery_note: 'Recovery Duty' };
@@ -698,7 +706,8 @@ function parseRecoveryLines(raw) {
 }
 
 function getRecoveryPayload() {
-  const students = parseRecoveryLines($('#rec-lines').value || '');
+  const format = $('#rec-format').value;
+  const students = parseRecoveryLines($('#rec-lines').value || '', format);
   return {
     title: $('#rec-title').value.trim() || 'Clinical Recovery Duty Report',
     section: $('#rec-section').value,
@@ -708,6 +717,7 @@ function getRecoveryPayload() {
     faculty: $('#rec-faculty').value.trim(),
     preparedBy: $('#rec-prepared-by').value.trim(),
     notes: $('#rec-notes').value.trim(),
+    hideRollNo: format === 'name_days',
     students
   };
 }
@@ -737,7 +747,7 @@ function renderRecoveryPreview() {
       (st, i) => `
       <tr>
         <td>${i + 1}</td>
-        <td><strong>${st.roll_no}</strong></td>
+        ${payload.hideRollNo ? '' : `<td><strong>${st.roll_no}</strong></td>`}
         <td>${st.name}</td>
         <td style="color:#b45309;font-weight:700;">${st.recovery_note}</td>
       </tr>`
@@ -754,7 +764,7 @@ function renderRecoveryPreview() {
     <div class="rep-meta">${metaHtml}</div>
     <div class="rep-section-title" style="background:#b45309;">STUDENTS ASSIGNED FOR RECOVERY DUTY (${payload.students.length})</div>
     <table class="rep-table">
-      <thead><tr><th>Sr.</th><th>Roll No</th><th>Student Name</th><th>Recovery / Days</th></tr></thead>
+      <thead><tr><th>Sr.</th>${payload.hideRollNo ? '' : '<th>Roll No</th>'}<th>Student Name</th><th>Recovery / Days</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     ${payload.notes ? `<p class="muted"><strong>Instructions / Notes:</strong> ${payload.notes}</p>` : ''}
@@ -762,6 +772,16 @@ function renderRecoveryPreview() {
   `;
   return true;
 }
+
+$('#rec-format').addEventListener('change', () => {
+  const isNameDays = $('#rec-format').value === 'name_days';
+  $('#rec-lines-label').textContent = isNameDays
+    ? 'Paste Student Name & Duty Days (1 per line — Name, Duty Days)'
+    : 'Paste Student List (1 per line — Roll No, Name, Recovery Days)';
+  $('#rec-lines').placeholder = isNameDays
+    ? 'Muhammad Ali Raza, 2 Days\nMuhammad Nasir - 1 Day\nAyesha Qadir, 3 Days'
+    : '2023-NURSING-F-002, Muhammad Ali Raza, 1 Day\nMuhammad Nasir\nAyesha Qadir, 2 Days';
+});
 
 $('#rec-load-absents-btn').addEventListener('click', async () => {
   const from = $('#rec-from').value || '2000-01-01';
@@ -853,11 +873,11 @@ $('#rec-csv-btn').addEventListener('click', () => {
   if (!payload.students.length) return showToast('Paste student names first', 'error');
   const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
   const lines = [
-    [payload.title, payload.shiftLabel, payload.recoveryDates, payload.placement, payload.faculty].map(esc).join(','),
-    ['Sr.', 'Roll No', 'Student Name', 'Recovery / Days'].map(esc).join(',')
+    [payload.title, payload.section, payload.shiftLabel, payload.recoveryDates, payload.placement, payload.faculty].filter(Boolean).map(esc).join(','),
+    (payload.hideRollNo ? ['Sr.', 'Student Name', 'Recovery / Days'] : ['Sr.', 'Roll No', 'Student Name', 'Recovery / Days']).map(esc).join(',')
   ];
   payload.students.forEach((st, i) => {
-    lines.push([i + 1, st.roll_no, st.name, st.recovery_note].map(esc).join(','));
+    lines.push((payload.hideRollNo ? [i + 1, st.name, st.recovery_note] : [i + 1, st.roll_no, st.name, st.recovery_note]).map(esc).join(','));
   });
   const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CR Attendance Portal</title>
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -207,7 +207,15 @@
           </div>
 
           <div class="field" style="margin-bottom:10px;">
-            <label for="rec-lines">Paste Student Names / List (1 per line — just Name, OR Roll No, Name, Recovery Days)</label>
+            <label for="rec-format">List Format</label>
+            <select id="rec-format">
+              <option value="roll_name">Roll No, Name, Recovery Days (Full)</option>
+              <option value="name_days">Name &amp; Duty Days Only (No Roll No)</option>
+            </select>
+          </div>
+
+          <div class="field" style="margin-bottom:10px;">
+            <label for="rec-lines" id="rec-lines-label">Paste Student List (1 per line — Roll No, Name, Recovery Days)</label>
             <textarea id="rec-lines" rows="6" placeholder="2023-NURSING-F-002, Muhammad Ali Raza, 1 Day&#10;Muhammad Nasir&#10;Ayesha Qadir, 2 Days"></textarea>
           </div>
 
@@ -340,6 +348,6 @@
     </footer>
   </div>
 
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

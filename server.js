@@ -583,7 +583,7 @@ app.get('/api/reports/absentees', requireAuth, (req, res) => {
 
 app.post('/api/reports/recovery-pdf', requireAuth, (req, res) => {
   const settings = getSettingsMap();
-  const { title, section, shiftLabel, recoveryDates, placement, faculty, preparedBy, notes, students } = req.body || {};
+  const { title, section, shiftLabel, recoveryDates, placement, faculty, preparedBy, notes, hideRollNo, students } = req.body || {};
   if (!Array.isArray(students) || students.length === 0) {
     return res.status(400).json({ error: 'Please add at least one student for the Recovery Duty report.' });
   }
@@ -605,6 +605,7 @@ app.post('/api/reports/recovery-pdf', requireAuth, (req, res) => {
     faculty: (faculty || '').trim(),
     preparedBy: (preparedBy || '').trim(),
     notes: (notes || '').trim(),
+    hideRollNo: Boolean(hideRollNo),
     students,
     logoDiskPath
   });
